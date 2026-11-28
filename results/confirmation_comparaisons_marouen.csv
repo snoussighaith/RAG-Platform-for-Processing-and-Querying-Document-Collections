@@ -1,0 +1,16 @@
+metrique,comparaison,delta,ic95,ic_contient_0
+recall@5,dense - bm25,0.067,[+0.00;+0.20],True
+recall@5,rrf - bm25,0.067,[+0.00;+0.20],True
+recall@5,bm25_rerank - bm25,0.067,[+0.00;+0.20],True
+recall@5,dense_rerank - bm25,0.067,[+0.00;+0.20],True
+recall@5,rrf_rerank - bm25,0.067,[+0.00;+0.20],True
+mrr@10,dense - bm25,0.017,[-0.08;+0.12],True
+mrr@10,rrf - bm25,0.013,[+0.00;+0.04],True
+mrr@10,bm25_rerank - bm25,0.047,[+0.00;+0.13],True
+mrr@10,dense_rerank - bm25,0.047,[+0.00;+0.13],True
+mrr@10,rrf_rerank - bm25,0.047,[+0.00;+0.13],True
+ndcg@5,dense - bm25,0.029,[-0.05;+0.11],True
+ndcg@5,rrf - bm25,0.026,[+0.00;+0.08],True
+ndcg@5,bm25_rerank - bm25,0.05,[+0.00;+0.13],True
+ndcg@5,dense_rerank - bm25,0.05,[+0.00;+0.13],True
+ndcg@5,rrf_rerank - bm25,0.05,[+0.00;+0.13],True
