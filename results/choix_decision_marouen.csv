@@ -1,0 +1,7 @@
+modele,strategie,meilleur_recall,elimines_couverture,choix
+model_b,fixed_100_o20,bm25,-,bm25
+model_b,fixed_200_o40,bm25,-,bm25
+model_b,sent_150,bm25,-,bm25
+model_d_optionnel,fixed_100_o20,bm25,-,bm25
+model_d_optionnel,fixed_200_o40,bm25,-,bm25
+model_d_optionnel,sent_150,bm25,-,bm25
