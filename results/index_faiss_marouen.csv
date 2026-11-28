@@ -1,0 +1,5 @@
+systeme,recall@5,mrr@10,latence_ms,construction_s,taille_Mo
+numpy_produit_matriciel,0.964,0.863,0.692,,
+faiss_exact,0.964,0.875,0.344,0.011,7.85
+faiss_hnsw,0.964,0.875,0.063,1.036,9.19
+faiss_exact_filtre_categorie(oracle),0.964,0.875,0.09,,
