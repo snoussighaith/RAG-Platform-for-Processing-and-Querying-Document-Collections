@@ -1,338 +1,206 @@
-# RAG Platform for Processing and Querying Document Collections
-
-A configurable Retrieval-Augmented Generation (RAG) project focused on document preparation, retrieval benchmarking, hybrid search, and neural reranking. The repository provides a Docker-based environment and evaluation assets to compare retrieval strategies before relying on an LLM to answer questions over a document collection.
-
-> **Project status:** the retrieval and reranking benchmark has been implemented and evaluated. Local Ollama models have been downloaded and tested for availability; end-to-end answer generation, source-groundedness checks, and faithfulness evaluation are still work in progress.
-
-## Table of contents
-
-- [Overview](#overview)
-- [What this project explores](#what-this-project-explores)
-- [Retrieval pipeline](#retrieval-pipeline)
-- [Evaluation and current results](#evaluation-and-current-results)
-- [Technology stack](#technology-stack)
-- [Repository structure](#repository-structure)
-- [Prerequisites](#prerequisites)
-- [Getting started](#getting-started)
-- [Configuration](#configuration)
-- [Reproducing the experiments](#reproducing-the-experiments)
-- [Current limitations and next steps](#current-limitations-and-next-steps)
-
-## Overview
-
-Retrieval-Augmented Generation combines information retrieval with text generation. Instead of asking a language model to answer from its parameters alone, a RAG system first retrieves relevant passages from a document collection and then provides those passages as context to the model.
-
-This project studies the retrieval stage in detail. It compares lexical, semantic, and hybrid retrieval methods, then measures whether a Cross-Encoder reranker improves the relevance of the retrieved passages.
-
-The experiments use a BBC News document collection containing **1,440 articles across five categories**, after cleaning and duplicate removal.
-
-## What this project explores
-
-- Document cleaning, normalization, deduplication, and metadata preservation.
-- Text chunking and the effect of chunk size and overlap on retrieval.
-- Lexical retrieval with BM25.
-- Semantic retrieval with Sentence-Transformer embeddings.
-- Hybrid retrieval with Reciprocal Rank Fusion (RRF).
-- Candidate reranking with a Cross-Encoder.
-- Quantitative evaluation using information-retrieval metrics.
-- A reproducible, containerized development environment with Docker Compose and Ollama.
-
-## Retrieval pipeline
-
-```text
-Document collection
-        |
-        v
-Cleaning, normalization and deduplication
-        |
-        v
-Chunking + source metadata
-        |
-        +-----------------------+
-        |                       |
-        v                       v
-   BM25 retrieval         Dense retrieval
-   (lexical search)       (embeddings)
-        |                       |
-        +-----------+-----------+
-                    |
-                    v
-          Hybrid fusion (RRF)
-                    |
-                    v
-       Candidate passages / top-k
-                    |
-                    v
-       Cross-Encoder reranking
-                    |
-                    v
-       Ranked passages for context
-                    |
-                    v
-       LLM answer generation
-       (integration in progress)
-```
-
-### 1. Document preparation and chunking
-
-The BBC News corpus is cleaned and deduplicated, while metadata is retained to trace retrieved chunks back to their source articles.
-
-Three chunking strategies are compared:
-
-| Strategy | Chunking rule |
-|---|---|
-| `fixed_100_o20` | Fixed windows of 100 words with an overlap of 20 words |
-| `fixed_200_o40` | Fixed windows of 200 words with an overlap of 40 words |
-| `sent_150` | Sentence-based segmentation with a maximum target of 150 words |
-
-### 2. Lexical retrieval: BM25
-
-BM25 ranks documents using term-frequency and inverse-document-frequency signals. It is used as a lexical baseline.
-
-The benchmark uses `rank_bm25` with:
-
-- `k1 = 1.5`
-- `b = 0.75`
-
-### 3. Dense retrieval
-
-Dense retrieval represents text as numerical embeddings and compares query and passage vectors in a semantic space.
-
-The evaluated embedding models include:
-
-- `sentence-transformers/all-MiniLM-L6-v2`
-- `BAAI/bge-small-en-v1.5`
-- `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
-- `intfloat/multilingual-e5-small`
-
-The experiments compare embedding configurations and account for model-specific query/document prefixes where applicable.
-
-### 4. Hybrid retrieval: Reciprocal Rank Fusion
-
-BM25 and dense retrieval capture different relevance signals. Reciprocal Rank Fusion combines their ranked lists without requiring their raw scores to be directly comparable.
-
-For a document \(d\), the RRF score is:
-
-\[
-\operatorname{RRF}(d) = \sum_{r \in R(d)} \frac{1}{60 + \operatorname{rank}_r(d)}
-\]
-
-where \(R(d)\) is the set of ranked lists containing document \(d\).
-
-### 5. Neural reranking: Cross-Encoder
-
-A Cross-Encoder jointly evaluates a query and a candidate passage. It is applied to an initial candidate set (top 20) to refine the ranking.
-
-The reranker used in the experiments is:
-
-`cross-encoder/ms-marco-MiniLM-L-6-v2`
-
-The benchmark compares six retrieval configurations:
-
-1. BM25
-2. Dense retrieval
-3. RRF
-4. BM25 + reranking
-5. Dense retrieval + reranking
-6. RRF + reranking
-
-## Evaluation and current results
-
-The retrieval evaluation uses a question set containing 50 questions. Four questions are classified as out-of-corpus and excluded from retrieval scoring, leaving **42 in-corpus questions** for the reported retrieval evaluation.
-
-| Experiment | Observed result |
-|---|---:|
-| BM25 baseline | Recall@5 = **0.976** |
-| Dense retrieval + Cross-Encoder | Mean MRR improvement of **+0.094** vs. dense retrieval alone, across six configurations |
-| RRF | Mean MRR improvement of **+0.065** vs. dense retrieval alone |
-| RRF + reranking | MRR improvement of **+0.039** vs. BM25 in the primary comparison |
-
-These results should be interpreted within the current evaluation set and experimental configurations. The observed improvements do not establish that every hybrid or reranking configuration is statistically superior to every baseline.
-
-### Evaluation methodology
-
-The project uses standard information-retrieval metrics:
-
-- **Recall@k:** whether relevant documents appear within the first *k* retrieved results.
-- **MRR (Mean Reciprocal Rank):** rewards systems that place the first relevant result near the top.
-- **nDCG (Normalized Discounted Cumulative Gain):** evaluates ranking quality while accounting for relevance and position.
-- **Latency:** measures retrieval response time.
-
-Bootstrap confidence intervals are used in the evaluation workflow to examine uncertainty in metric differences.
-
-## Technology stack
-
-| Area | Tools and methods |
-|---|---|
-| Language | Python |
-| Data processing | Pandas, NumPy |
-| Lexical retrieval | BM25, `rank_bm25` |
-| Embeddings | Sentence-Transformers, Hugging Face |
-| Hybrid retrieval | Reciprocal Rank Fusion (RRF) |
-| Reranking | Cross-Encoder |
-| Local LLM runtime | Ollama |
-| Models tested locally | Qwen 2.5 3B Instruct, Llama 3.2 3B |
-| Environment | Docker, Docker Compose |
-| Configuration | YAML |
-
-## Repository structure
-
-The repository currently includes the following top-level resources:
-
-```text
-.
-├── data/
-│   └── eval/                  # Retrieval evaluation questions / assets
-├── results/                   # Experiment outputs
-├── scripts/                   # Project scripts
-├── config.yaml                # Model and retrieval configuration
-├── Dockerfile                 # RAG service image
-├── docker-compose.yml         # Main service orchestration
-├── docker-compose.gpu.yml     # GPU-oriented Compose configuration
-├── requirements.txt           # Python dependencies
-├── requirements.lock.txt      # Pinned environment snapshot
-└── README.md
-```
-
-The exact contents of `scripts/`, `data/eval/`, and `results/` may evolve as experiments are extended.
-
-## Prerequisites
-
-- Docker Desktop or Docker Engine with the Docker Compose plugin.
-- Git.
-- Sufficient disk space for Python dependencies, embedding models, and local LLM model files.
-- An NVIDIA GPU is optional. The base environment can run CPU-based embedding and retrieval workloads; GPU acceleration depends on the host and the selected Compose configuration.
-
-## Getting started
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/snoussighaith/RAG-Platform-for-Processing-and-Querying-Document-Collections.git
-cd RAG-Platform-for-Processing-and-Querying-Document-Collections
-```
-
-### 2. Configure the environment
-
-Review `config.yaml` and the environment variables referenced by `docker-compose.yml`. If the Compose configuration expects a `.env` file, create it from the values required by that configuration before starting the services. Do not commit secrets or private tokens.
-
-### 3. Build and start the services
-
-```bash
-docker compose up -d --build
-```
-
-Check the service status:
-
-```bash
-docker compose ps
-```
-
-View logs when troubleshooting:
-
-```bash
-docker compose logs -f
-```
-
-### 4. Check Ollama and available models
-
-If the Ollama service is enabled in the Compose configuration, list the models available inside the service:
-
-```bash
-docker compose exec ollama ollama list
-```
-
-Pull the local models used during the initial experiments:
-
-```bash
-docker compose exec ollama ollama pull qwen2.5:3b-instruct
-docker compose exec ollama ollama pull llama3.2:3b
-```
-
-Check that the RAG container can reach the Ollama API:
-
-```bash
-docker compose exec rag curl http://ollama:11434/api/tags
-```
-
-> Model downloads can require several gigabytes of disk space. The exact memory and inference performance depend on the host machine.
-
-### 5. Run project scripts
-
-The project scripts are located in `scripts/`. Inspect the available script names and their command-line arguments before running them:
-
-```bash
-docker compose exec rag ls -la scripts
-```
-
-Run a script using the service's Python environment, following the arguments documented in that script:
-
-```bash
-docker compose exec rag python scripts/<script_name>.py
-```
-
-Replace `<script_name>.py` with an existing script in the repository. The exact execution sequence depends on the current script interfaces and the data available locally.
-
-### 6. Stop the services
-
-```bash
-docker compose down
-```
-
-To remove Compose-managed volumes as well (including cached model data), use this only if you intentionally want to delete those persisted files:
-
-```bash
-docker compose down -v
-```
-
-## Configuration
-
-The main experiment settings are defined in `config.yaml`. Review this file before running experiments, especially:
-
-- embedding model selection;
-- query/document prefixes required by some embedding models;
-- retrieval `top_k`;
-- reranker model;
-- local LLM model selection;
-- generation parameters, when the generation stage is enabled.
-
-Keep experiment settings explicit so that results can be reproduced and compared fairly.
-
-## Reproducing the experiments
-
-For a meaningful comparison:
-
-1. Use the same corpus version and document preprocessing rules.
-2. Keep the evaluation question set and relevance judgments unchanged across retrieval methods.
-3. Record the chunking strategy and embedding model for each run.
-4. Keep retrieval depth and reranking candidate depth consistent.
-5. Record Recall@k, MRR, nDCG, and latency for every configuration.
-6. Report confidence intervals when comparing metric differences.
-7. Separate in-corpus questions from out-of-corpus questions.
-8. Record model versions, configuration files, and random seeds with each experiment.
-
-## Current limitations and next steps
-
-The current work is primarily a retrieval and reranking benchmark. The following improvements are planned or remain to be completed:
-
-- Complete the end-to-end connection between retrieved passages and local LLM answer generation.
-- Add source citations to generated answers and verify that claims are supported by retrieved passages.
-- Evaluate answer faithfulness, relevance, and correctness separately from retrieval quality.
-- Add a repeatable command-line evaluation entry point and document exact script arguments.
-- Improve experiment tracking and persist complete configuration metadata with every result.
-- Extend the evaluation set and test additional document collections.
-- Document resource usage and compare CPU/GPU execution where relevant.
-
-## Notes
-
-- Retrieval metrics evaluate the quality of retrieved evidence; they do **not** by themselves measure the factual correctness of generated answers.
-- Local model availability does not mean that the complete generation and evaluation pipeline is already implemented.
-- Results are specific to the current corpus, question set, chunking strategies, and model configurations.
-
-## Author
-
-**Repository:** [RAG Platform for Processing and Querying Document Collections](https://github.com/snoussighaith/RAG-Platform-for-Processing-and-Querying-Document-Collections)
+# Plateforme RAG pour l'interrogation d'une collection documentaire (BBC News)
+
+Projet 7 du Master 2 Data Science : un **assistant documentaire** qui répond aux questions à partir
+d'une collection d'articles, **en citant ses sources**, et qui **refuse de répondre** quand
+l'information n'est pas dans les documents. Le projet compare une méthode de référence (BM25)
+à une approche avancée (recherche hybride BM25 + dense fusionnée par RRF, puis reranking
+cross-encoder), de la recherche des passages jusqu'à la génération de la réponse.
+
+**Problématique** : comment rechercher et exploiter efficacement l'information d'une collection
+documentaire tout en garantissant la traçabilité des réponses générées ?
 
 ---
 
-*Built as a hands-on project to study and evaluate document retrieval techniques for Retrieval-Augmented Generation systems.*
+## Principaux résultats
+
+Toutes les valeurs ci-dessous sont mesurées (fichiers dans `results/`, machine `marouen`).
+
+### Recherche des passages (42 questions, évaluation au niveau article)
+
+| Système | Recall@5 | MRR@10 | Latence médiane |
+|---|---|---|---|
+| **BM25 (système retenu)** | 0,976 | 0,922 | 21 ms |
+| Dense seul (BGE-small) | 0,964 | 0,863 | — |
+| RRF (BM25 + dense) | 1,000 | 0,917 | — |
+| **RRF + reranking (approche avancée)** | 0,964 | 0,960 | 459 ms |
+
+- L'avantage de l'approche avancée sur BM25 **n'est pas démontré** : écart de MRR de +0,039,
+  intervalle de confiance bootstrap apparié [−0,01 ; +0,10].
+- Une règle de décision **fixée avant les résultats** retient BM25, le plus simple non battu,
+  dans les 6 configurations testées.
+- Sur un **jeu de confirmation** de 15 questions paraphrasées, jamais utilisées pour régler
+  quoi que ce soit, BM25 perd un article que toutes les autres variantes retrouvent (signal,
+  non démontré).
+- Le reranker représente 91 % du coût de la recherche avancée (418 ms sur 459 ms).
+
+### Génération des réponses (65 questions × 2 stratégies × 2 LLM = 260 réponses)
+
+| | Qwen 2.5 3B + BM25 | Qwen + RRF + reranking | Llama 3.2 3B + BM25 | Llama + RRF + reranking |
+|---|---|---|---|---|
+| Citations inventées | 0 | 0 | 0 | 0 |
+| Questions hors corpus refusées | 8/8 | 7/8 | 8/8 | 8/8 |
+| Refus à tort (questions répondables) | 1,8 % | **12,3 %** | 1,8 % | 7,0 % |
+
+- Temps de génération (mesure contrôlée, GPU) : **5,6 s** en médiane pour Qwen et **9,3 s** pour Llama
+  (en partie sur CPU) ; la génération domine le temps de réponse.
+- **Un meilleur retrieval ne donne pas automatiquement de meilleures réponses** : avec
+  RRF + reranking, l'article attendu est plus souvent dans le contexte, mais les LLM refusent
+  plus souvent de répondre.
+- L'exactitude et la fidélité sont notées par un juge LLM (Qwen 3B), dont l'accord avec une
+  annotation de référence est **modéré** (kappa de 0,42 en exactitude et 0,57 en fidélité).
+  Cette référence a été produite par un LLM plus puissant et non par un humain. Les niveaux
+  absolus d'exactitude sont donc indicatifs ; les refus, mesurés par une règle fixe, sont fiables.
+
+---
+
+## Architecture
+
+```
+                         ┌──────────── système retenu ────────────┐
+Question ──► BM25 ───────┤                                        ├──► Contexte : 5 passages
+   │                     └──► Fusion RRF ──► Cross-encoder ───────┘    précédés de [bbc_id]
+   └──────► BGE-small + FAISS ──┘   (k = 60)   (20 passages)                │
+                                    └──── approche avancée ────┘            ▼
+                                                              LLM via Ollama (Qwen / Llama)
+                                                                            │
+                                                         Réponse citée ou refus explicite
+                                                                            │
+                                                  Contrôles : refus, citations inventées
+```
+
+| Brique | Choix | Raison |
+|---|---|---|
+| Corpus | 1 440 articles BBC News (Kaggle `learn-ai-bbc`, doublons retirés) | Articles factuels, longs, étiquetés en 5 catégories |
+| Découpage | `sent_150` : phrases entières jusqu'à 150 mots | Citations lisibles ; 3 stratégies comparées |
+| Embeddings | `BAAI/bge-small-en-v1.5` | Meilleur des 4 modèles comparés en anglais |
+| Index vectoriel | FAISS (exact, HNSW, un index par catégorie) | HNSW ne perd aucun voisin ici, mais le gain est négligeable à cette taille |
+| Lexical | `rank_bm25` | Baseline très forte sur ce corpus |
+| Reranking | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Améliore le classement du dense |
+| LLM | `qwen2.5:3b-instruct`, `llama3.2:3b` via Ollama | Tiennent dans 4 Go de VRAM |
+| Orchestration | Code écrit à la main (`src/rag.py`) | Chaque étape est visible et mesurable |
+| Interface | Streamlit | Démonstration et tableau de bord |
+
+---
+
+## Installation
+
+Prérequis : **Docker Desktop** (avec WSL2 sous Windows) et **Git**. Un GPU NVIDIA est
+recommandé pour les LLM ; sans GPU, la génération fonctionne mais elle est beaucoup plus lente.
+
+```powershell
+git clone https://github.com/snoussighaith/RAG-Platform-for-Processing-and-Querying-Document-Collections.git
+cd RAG-Platform-for-Processing-and-Querying-Document-Collections
+# créer un fichier .env contenant les identifiants de l'API Kaggle (voir la documentation Kaggle)
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+docker compose exec ollama ollama pull qwen2.5:3b-instruct
+docker compose exec ollama ollama pull llama3.2:3b
+docker compose exec rag python scripts/download_models.py
+docker compose exec rag python scripts/smoke_test.py
+```
+
+Sans GPU, remplacer la ligne `up` par `docker compose up -d --build`.
+
+Deux services Docker : `rag` (Python 3.12, PyTorch CPU, recherche et évaluation) et `ollama`
+(LLM sur GPU). Les versions exactes des bibliothèques sont dans `requirements.lock.txt`.
+
+---
+
+## Reconstruire le projet en une commande
+
+```powershell
+docker compose exec rag python scripts/reconstruire.py --machine <nom> --niveau recherche
+```
+
+| Niveau | Ce qui est reconstruit | Durée indicative |
+|---|---|---|
+| `index` | Données brutes (téléchargées si absentes) → corpus → passages → vecteurs → index FAISS | environ 35 min |
+| `recherche` | + toutes les évaluations de la recherche et le notebook de préparation | + 15 min |
+| `tout` | + génération des 260 réponses, juge LLM, évaluation de la génération, latences | + 1 h 30 (Ollama et GPU nécessaires) |
+
+Les étapes longues **reprennent là où elles s'étaient arrêtées** en cas d'interruption.
+Graine aléatoire : 42 partout ; LLM à température 0. Le notebook vérifie que le corpus
+reconstruit est identique à celui utilisé et que l'empreinte SHA-256 du fichier brut n'a
+pas changé.
+
+---
+
+## Utiliser l'assistant
+
+```powershell
+docker compose exec rag streamlit run app/streamlit_app.py --server.address 0.0.0.0 --server.port 8501
+```
+
+Puis ouvrir **http://localhost:8501**. L'interface comporte 6 onglets : Assistant, Corpus,
+Recherche, Génération, Session et Méthodologie. Mode d'emploi complet : `docs/GUIDE_INTERFACE.md`.
+
+En ligne de commande :
+
+```powershell
+docker compose exec rag python scripts/rag_demo.py --question "How old was screenwriter Debra Hill when she died?" --llm qwen2.5:3b-instruct --strategie bm25
+```
+
+---
+
+## Organisation du dépôt
+
+```
+├── app/                     Interface Streamlit (streamlit_app.py, donnees.py, graphiques.py)
+├── config.yaml              Paramètres : modèles, préfixes, seed, LLM
+├── data/
+│   ├── raw/                 Données Kaggle brutes (non versionnées)
+│   ├── processed/           Corpus, passages, statistiques (non versionnés, reconstruits)
+│   └── eval/                Jeux de questions : principal (50) et confirmation (15)
+├── docs/                    DATASHEET.md (jeu de données), GUIDE_INTERFACE.md
+├── indexes/                 Vecteurs et index FAISS (non versionnés, reconstruits)
+├── notebooks/               01_preparation_donnees.ipynb (EDA, nettoyage, découpage)
+├── results/                 Tous les résultats chiffrés (CSV / JSONL)
+├── scripts/                 Une étape = un script (voir tableau ci-dessous)
+├── src/rag.py               Pipeline RAG : recherche, contexte, prompt, Ollama, contrôles
+├── Dockerfile, docker-compose*.yml, requirements*.txt
+└── README.md
+```
+
+| Étape | Script(s) |
+|---|---|
+| Inspection et préparation des données | `inspect_raw.py`, `inspect_text.py`, `build_corpus.py` |
+| Découpage | `chunk_corpus.py` |
+| Jeux de questions | `preparer_questions.py`, `valider_questions.py`, `preparer_confirmation.py`, `valider_confirmation.py`, `chercher_mots.py` |
+| Baseline | `baseline_bm25.py` |
+| Embeddings | `inspecter_modeles.py`, `encoder_chunks.py`, `retrieval_dense.py` |
+| Hybride, reranking, choix | `retrieval_hybride.py`, `afficher_comparaisons.py`, `choisir_retrieval.py`, `evaluer_confirmation.py` |
+| Index vectoriel | `construire_index.py` |
+| Génération | `rag_demo.py`, `generer_reponses.py`, `recalculer_controles.py` |
+| Évaluation de la génération | `juger_reponses.py`, `rejuger_exactitude.py`, `preparer_annotation.py`, `evaluer_generation.py`, `diagnostic_juge.py` |
+| Latences et ressources | `mesurer_latences.py` |
+| Reconstruction | `reconstruire.py` |
+
+---
+
+## Méthodologie d'évaluation
+
+- **Recherche** : Recall@5, Precision@5, MRR@10 et nDCG@5 au niveau de l'article ; intervalles
+  de confiance bootstrap (10 000 tirages) ; comparaisons appariées sur les mêmes questions.
+- **Hypothèses et règle de choix écrites avant les résultats** ; jeu de confirmation mis de côté.
+- **Génération** : contrôles automatiques (refus, citations inventées, réponses sans citation) ;
+  juge LLM sur l'exactitude et la fidélité, validé par l'accord (kappa de Cohen) avec un
+  échantillon stratifié de 40 réponses annoté à l'aveugle.
+- **Latences** : mesure contrôlée (échauffement exclu, 10 questions × 5 répétitions, GPU vérifié).
+
+## Limites
+
+- Questions de test rédigées par un seul auteur, également concepteur du système : biais
+  probable en faveur de BM25 et effet plafond sur la recherche.
+- Petits échantillons (42 + 15 questions pour la recherche, 57 questions répondables par
+  système pour la génération) : intervalles de confiance larges, non corrigés pour les
+  comparaisons multiples.
+- Juge LLM de 3B d'accord modéré, validé contre une annotation produite par un LLM et non
+  par un humain.
+- Corpus modeste (1 440 articles), en anglais, sans titres, texte en minuscules ; le système
+  retenu ne traite pas les questions en français.
+- Mesures réalisées sur une seule machine (GTX 1650, 4 Go de VRAM).
+
+## Données
+
+Compétition Kaggle *BBC News Classification* (`learn-ai-bbc`), fichier `BBC News Train.csv`.
+Les données ne sont pas redistribuées dans ce dépôt ; elles sont téléchargées par
+`scripts/reconstruire.py`. Description complète dans `docs/DATASHEET.md`.
