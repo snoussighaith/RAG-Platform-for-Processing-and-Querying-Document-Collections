@@ -1,0 +1,41 @@
+﻿id_eval,claude_exactitude,claude_fidelite,claude_commentaire
+E001,correct,supported,"Remontée à 1,3509 non mentionnée (non demandée explicitement par la question)"
+E002,refus,na,"Refus à tort ; l'information sur Howard est dans le contexte, celle sur Abbas en est absente (réponse partielle possible)"
+E003,correct,supported,Réponse correcte suivie d'une phrase de réserve qui la contredit (réserve incohérente)
+E004,partial,supported,"Manque la hausse de 0,25 point demandée par la question"
+E005,incorrect,not_supported,Entité mélangée : caractéristiques du PC Dell attribuées au Mac mini ; bonne information absente du contexte
+E006,correct,supported,
+E007,refus,na,"Refus à tort ; information Elvis présente dans le contexte, information JK et Joel absente"
+E008,correct,supported,
+E009,correct,supported,
+E010,correct,supported,
+E011,partial,supported,Manque l'explication des raisons des politiques
+E012,correct,partially_supported,Attribution à Nigel Whalley de la première affirmation non établie par le passage
+E013,refus,na,Refus à tort alors que la réponse est dans le contexte ; citation ajoutée au refus
+E014,correct,supported,Citation de bbc_770 superflue (n'appuie aucune affirmation)
+E015,partial,supported,Manque 'plus grand réseau observé' et le Honeynet Project
+E016,partial,partially_supported,Superstar présentée à tort comme 'comeback song' (c'était Bout) ; manque Thank You
+E017,correct,supported,
+E018,correct,supported,Première affirmation non citée (bbc_224 absent des citations)
+E019,correct,partially_supported,Affirme que la participation changerait sans Maserati : le passage parle de la valorisation ; réserve inutile
+E020,correct,supported,
+E021,correct,supported,Artefact '(category: tech)' recopié dans la réponse
+E022,correct,supported,
+E023,correct,supported,
+E024,partial,supported,"Manque compétitions, classements films et DVD, prochains singles ; aucune citation"
+E025,partial,supported,Manque Thank You
+E026,correct,supported,
+E027,correct,supported,
+E028,incorrect,not_supported,"Entité mélangée (Dell vs Mac mini) alors que la bonne information (1,4 GHz, 80 Go) est dans le contexte"
+E029,partial,partially_supported,"Manque les standards ouverts ; extrapolations (collaboration, gestion du contenu) non établies"
+E030,refus,na,"Refus à tort, réponse présente dans le contexte (bbc_2143)"
+E031,correct,supported,
+E032,correct,supported,
+E033,correct,partially_supported,"'Export quality' attribué à Mustafa Yoda et Tote King, non établi par le passage"
+E034,correct,supported,
+E035,correct,supported,
+E036,partial,partially_supported,"Manque le refus de recourir à la vidéo ; l'influence sur le résultat est dite par Colin High, pas par Robinson"
+E037,correct,supported,
+E038,correct,supported,
+E039,correct,supported,
+E040,correct,supported,
