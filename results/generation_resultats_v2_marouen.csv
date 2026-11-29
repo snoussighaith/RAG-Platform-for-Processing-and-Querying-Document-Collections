@@ -1,0 +1,5 @@
+llm,strategie,n_repondables,correct,partiel,incorrect,refus_a_tort,score_exactitude,ic95,fidele_total,non_fidele,refus_hors_corpus
+qwen2.5:3b-instruct,bm25,57,0.596,0.246,0.14,0.018,0.719,[0.62;0.82],0.893,0.071,8/8
+qwen2.5:3b-instruct,rrf_rerank,57,0.456,0.263,0.158,0.123,0.588,[0.47;0.69],0.94,0.04,7/8
+llama3.2:3b,bm25,57,0.614,0.246,0.123,0.018,0.737,[0.64;0.82],0.893,0.071,8/8
+llama3.2:3b,rrf_rerank,57,0.579,0.263,0.088,0.07,0.711,[0.61;0.80],0.887,0.075,8/8
