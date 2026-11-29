@@ -1,0 +1,7 @@
+,mediane_ms,p90_ms
+bm25_scores_ms,20.58,38.99
+encodage_question_ms,18.04,22.85
+faiss_exact_ms,3.84,4.15
+rerank_20_passages_ms,418.48,466.52
+total_bm25_ms,21.07,28.76
+total_rrf_rerank_ms,458.68,500.89
