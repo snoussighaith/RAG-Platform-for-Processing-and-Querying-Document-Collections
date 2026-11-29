@@ -2,6 +2,7 @@
 Lancement (PowerShell, à la racine du projet) :
   docker compose exec rag streamlit run app/streamlit_app.py --server.address 0.0.0.0 --server.port 8501
 puis ouvrir http://localhost:8501 dans le navigateur."""
+import os
 import re
 import sys
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE))
@@ -20,6 +22,16 @@ import donnees as D  # noqa: E402
 import graphiques as G  # noqa: E402
 
 st.set_page_config(page_title="Assistant documentaire BBC", page_icon="📰", layout="wide")
+
+try:
+    SECRETS = st.secrets
+    OLLAMA_HOST_SECRET = SECRETS.get("ollama", {}).get("host")
+except StreamlitSecretNotFoundError:
+    SECRETS = {}
+    OLLAMA_HOST_SECRET = None
+
+if OLLAMA_HOST_SECRET:
+    os.environ["OLLAMA_HOST"] = OLLAMA_HOST_SECRET
 
 NOMS = {"bm25": "BM25 (système retenu)", "rrf_rerank": "RRF + reranking (approche avancée)",
         "dense": "Dense seul", "rrf": "RRF (BM25 + dense)", "bm25_rerank": "BM25 + reranking",
